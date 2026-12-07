@@ -35105,7 +35105,7 @@ ${picketsSvg}
 
             if (isSlopedForScale) {
 
-                leftMarginNeeded = hasLeftPost ? 42.0 : 36.0;
+                leftMarginNeeded = (safeSlope >= 0) ? (hasLeftPost ? 28.0 : 24.0) : 44.0;
 
             } else if (hasLeftPost || isGates) {
 
@@ -35123,7 +35123,7 @@ ${picketsSvg}
 
             } else if (isSlopedForScale) {
 
-                rightMarginNeeded = (hasRightPost || hasMidPostsScale) ? 44.0 : 36.0;
+                rightMarginNeeded = (safeSlope >= 0) ? 44.0 : (hasRightPost ? 28.0 : 24.0);
 
             } else if (hasRightPost || hasMidPostsScale) {
 
@@ -35135,9 +35135,9 @@ ${picketsSvg}
 
             // Vertical margins needed above and below the CAD drawing:
 
-            const topMarginNeeded = isSlopedForScale ? 32.0 : (hasMidPostsScale ? 30.0 : 24.0);
+            const topMarginNeeded = isSlopedForScale ? 26.0 : (hasMidPostsScale ? 30.0 : 24.0);
 
-            const bottomMarginNeeded = isSlopedForScale ? 50.0 : 36.0;
+            const bottomMarginNeeded = isSlopedForScale ? 42.0 : 36.0;
 
 
 
@@ -42169,11 +42169,13 @@ if (botMark) {
 
                     if (isSloped) {
 
+                        // Snap 2 style: Short piece mark placed cleanly parallel along the top runner (high-end side)
+
                         const rad = safeSlope * Math.PI / 180;
 
                         const tan = Math.tan(rad);
 
-                        const targetCx = (tan >= 0) ? Math.max(1.0, (leftPostW || 0) + 1.5) : (vals.length - (rightPostW || 0) - 1.5);
+                        const targetCx = (tan >= 0) ? ((vals.length || 72.0) * 0.72) : ((vals.length || 72.0) * 0.28);
 
                         const targetCy = (parseFloat(vals.fenceHeight) || 70) + targetCx * tan;
 
@@ -42187,43 +42189,27 @@ if (botMark) {
 
                             doc.setFont('helvetica', 'bold');
 
-                            doc.setFontSize(6.8 * ((customDimFontSize || 12.0) / 12.0));
+                            doc.setFontSize(6.5 * ((customDimFontSize || 12.0) / 12.0));
 
                             doc.setTextColor(0, 0, 0);
 
-                            doc.setDrawColor(0, 0, 0);
+                            // Offset perpendicular ABOVE top runner by 2.2mm
 
-                            doc.setLineWidth(0.2);
+                            const nx = -Math.sin(rad);
 
+                            const ny = -Math.cos(rad);
 
+                            const lx = target[0] + nx * 2.4;
 
-                            const labelX = (tan >= 0) ? (target[0] + 3.0) : (target[0] - 3.0);
+                            const ly = target[1] + ny * 2.4;
 
-                            const labelY = target[1] - 8.0;
+                            const topTW = doc.getTextWidth(topText) || 6.0;
 
-                            const textW = doc.getTextWidth(topText);
+                            const topSx = lx - (topTW / 2) * Math.cos(rad);
 
+                            const topSy = ly + (topTW / 2) * Math.sin(rad);
 
-
-                            doc.text(topText, labelX, labelY);
-
-                            // Horizontal landing under text
-
-                            const shoulderLeft = labelX - 1.0;
-
-                            const shoulderRight = labelX + textW + 1.0;
-
-                            const shoulderY = labelY + 1.2;
-
-                            doc.line(shoulderLeft, shoulderY, shoulderRight, shoulderY);
-
-                            // Diagonal leader pointing down to runner
-
-                            doc.line(shoulderLeft, shoulderY, target[0], target[1]);
-
-                            const angle = Math.atan2(target[1] - shoulderY, target[0] - shoulderLeft);
-
-                            drawArrowhead(target[0], target[1], angle, 1.2);
+                            doc.text(topText, topSx, topSy, { angle: safeSlope });
 
                         }
 
@@ -42269,7 +42255,7 @@ if (botMark) {
 
 
 
-                if (leftMark && (isGates || vals.wantLeftPost !== 'no')) {
+                if (leftMark && (isGates || vals.wantLeftPost !== 'no') && !isSlopedLocal) {
 
                     const safeTopGap = (typeof vals.topGap !== 'undefined' && !isNaN(parseFloat(vals.topGap))) ? Math.max(0, parseFloat(vals.topGap)) : 0;
 
@@ -42315,7 +42301,7 @@ if (botMark) {
 
                 // Cap Plate Leader on Left Side
 
-                if (vals.capPlateMode === 'yes' && (vals.wantLeftPost !== 'no' || isGates)) {
+                if (vals.capPlateMode === 'yes' && (vals.wantLeftPost !== 'no' || isGates) && !isSlopedLocal) {
 
                     const capItem = (consolidatedBomItems || window._lastConsolidatedBomItems || []).find(it => it.remark === 'CAP PLATE' && !it.isLoosePost);
 
@@ -42560,7 +42546,7 @@ if (botMark) {
 
 
 
-                if (midMark) {
+                if (midMark && !isSlopedLocal) {
 
                     const resolvedMid = resolveMark(midMark);
 
@@ -42986,7 +42972,7 @@ if (botMark) {
 
 
 
-                // Draw bottom rail and picket labels for sloped fence (or bottom rail label for non-sloped)
+                // Draw clean Snap 2 style along-member short piece marks for sloped fence
 
                 const isSloped = (typeof safeSlope !== 'undefined' && Math.abs(safeSlope) > 0.01);
 
@@ -42996,9 +42982,11 @@ if (botMark) {
 
                     const tan = Math.tan(rad);
 
+                    const fontScale = ((customDimFontSize || 12.0) / 12.0);
+
                     doc.setFont('helvetica', 'bold');
 
-                    doc.setFontSize(6.8 * ((customDimFontSize || 12.0) / 12.0));
+                    doc.setFontSize(6.5 * fontScale);
 
                     doc.setTextColor(0, 0, 0);
 
@@ -43006,137 +42994,151 @@ if (botMark) {
 
                     doc.setLineWidth(0.2);
 
+                    const botElevLocal = (hasLeftPostLocal || hasRightPostLocal)
 
+                        ? ((vals.botRailElevation !== undefined && vals.botRailElevation !== '' && !isNaN(parseFloat(vals.botRailElevation))) ? parseFloat(vals.botRailElevation) : 0)
 
-                    const pOrigin = cadToPdf(0, 0);
+                        : 0;
 
-                    const lowestCadY = Math.min(0, vals.length * tan);
+                    const drawMaskedRotatedMark = (txt, cxPdf, cyPdf, angDeg) => {
 
-                    const datumY = cadToPdf(0, lowestCadY)[1];
+                        if (!txt || isNaN(cxPdf) || isNaN(cyPdf)) return;
 
+                        doc.setFont('helvetica', 'bold');
 
+                        doc.setFontSize(6.5 * fontScale);
 
-                    // 1. PICKET MARK (e.g. b55) at bottom-left
+                        const tW = doc.getTextWidth(txt) || 4.0;
 
-                    const resolvedPick = (typeof markMap !== 'undefined' && markMap[picketMark]) ? markMap[picketMark] : picketMark;
+                        const aRad = (-angDeg) * Math.PI / 180;
 
-                    if (resolvedPick) {
+                        const cA = Math.cos(aRad), sA = Math.sin(aRad);
 
-                        const pickText = String(resolvedPick);
+                        const hw = tW / 2 + 0.9;
 
-                        let pickCx = (tan >= 0) ? (leftPostW + (vals.picketSpacing || 4.0)) : (vals.length - rightPostW - (vals.picketSpacing || 4.0));
+                        const vOff = -0.9;
 
-                        const picketsModels = currentModel && currentModel.models && currentModel.models.pickets && currentModel.models.pickets.models;
+                        const hh = 1.5;
 
-                        if (picketsModels && window.makerjs) {
+                        const pts = [
 
-                            const pKeys = Object.keys(picketsModels);
+                            [-hw, vOff - hh],
 
-                            if (pKeys.length > 0) {
+                            [hw, vOff - hh],
 
-                                const p0 = picketsModels[pKeys[0]];
+                            [hw, vOff + hh],
 
-                                if (p0) {
+                            [-hw, vOff + hh]
 
-                                    const ext = makerjs.measure.modelExtents(p0);
+                        ].map(([u, v]) => [cxPdf + u * cA - v * sA, cyPdf + u * sA + v * cA]);
 
-                                    if (ext) pickCx = (ext.low[0] + ext.high[0]) * 0.5;
+                        doc.setFillColor(255, 255, 255);
 
-                                }
+                        doc.triangle(pts[0][0], pts[0][1], pts[1][0], pts[1][1], pts[2][0], pts[2][1], 'F');
+
+                        doc.triangle(pts[0][0], pts[0][1], pts[2][0], pts[2][1], pts[3][0], pts[3][1], 'F');
+
+                        doc.setTextColor(0, 0, 0);
+
+                        const mRad = angDeg * Math.PI / 180;
+
+                        const mSx = cxPdf - (tW / 2) * Math.cos(mRad);
+
+                        const mSy = cyPdf + (tW / 2) * Math.sin(mRad);
+
+                        doc.text(txt, mSx, mSy, { angle: angDeg });
+
+                    };
+
+                    const drawMaskedVerticalMark = (txt, xPdf, yMidPdf) => {
+
+                        if (!txt || isNaN(xPdf) || isNaN(yMidPdf)) return;
+
+                        doc.setFont('helvetica', 'bold');
+
+                        doc.setFontSize(6.5 * fontScale);
+
+                        const tW = doc.getTextWidth(txt) || 4.0;
+
+                        const baseY = yMidPdf + tW / 2;
+
+                        doc.setFillColor(255, 255, 255);
+
+                        doc.rect(xPdf - 2.4, baseY - tW - 0.6, 3.0, tW + 1.2, 'F');
+
+                        doc.setTextColor(0, 0, 0);
+
+                        doc.text(txt, xPdf, baseY, { angle: 90 });
+
+                    };
+
+                    // 1. LEFT POST MARK (e.g. b55) - vertical cleanly along outside-left face of left post
+
+                    if (leftMark && (isGates || vals.wantLeftPost !== 'no')) {
+
+                        const lText = String(resolveMark(leftMark));
+
+                        let lLowX = 0, lLowY = (vals.fenceHeight || 70) - (vals.postHeight || 72), lHighY = (vals.fenceHeight || 70);
+
+                        const leftPart = currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models && (currentModel.models.posts.models.leftPost || currentModel.models.posts.models.left);
+
+                        if (leftPart && window.makerjs) {
+
+                            const ext = makerjs.measure.modelExtents(leftPart);
+
+                            if (ext && !isNaN(ext.low[0])) {
+
+                                lLowX = ext.low[0];
+
+                                lLowY = ext.low[1];
+
+                                lHighY = ext.high[1];
 
                             }
 
                         }
 
-                        const pickCy = (typeof panelBotY !== 'undefined' ? panelBotY : 0) + pickCx * tan + (parseFloat(vals.fenceHeight) || 70.0) * 0.28;
+                        const pLeftMid = cadToPdf(lLowX, lLowY + (lHighY - lLowY) * 0.5);
 
-                        const pPick = cadToPdf(pickCx, pickCy);
-
-
-
-                        const labelLeftX = pOrigin[0] - 32.0;
-
-                        const labelY = datumY + 6.5;
-
-                        const pickTextW = doc.getTextWidth(pickText) || 4.0;
-
-                        const lineStartX = labelLeftX + pickTextW + 1.5;
-
-                        const landingEndX = lineStartX + 6.0;
-
-
-
-                        doc.setFillColor(255, 255, 255);
-
-                        doc.rect(labelLeftX - 0.5, labelY - 2.2, pickTextW + 1.0, 3.2, 'F');
-
-                        doc.text(pickText, labelLeftX, labelY + 1.0, { align: "left" });
-
-                        doc.line(lineStartX, labelY, landingEndX, labelY);
-
-                        doc.line(landingEndX, labelY, pPick[0], pPick[1]);
-
-                        const anglePick = Math.atan2(pPick[1] - labelY, pPick[0] - landingEndX);
-
-                        drawArrowhead(pPick[0], pPick[1], anglePick, 1.2);
+                        drawMaskedVerticalMark(lText, pLeftMid[0] - 1.5, pLeftMid[1]);
 
                     }
 
+                    // 2. RIGHT POST MARK (if present & distinct) - vertical along outside-right face of right post
 
+                    if (rightMark && (isGates || vals.wantRightPost !== 'no') && resolveMark(rightMark) !== resolveMark(leftMark)) {
 
-                    // 2. BOTTOM RUNNER MARK (e.g. a55) below picket mark at bottom-left
+                        const rText = String(resolveMark(rightMark));
 
-                    const resolvedBot = (typeof markMap !== 'undefined' && markMap[botMark]) ? markMap[botMark] : botMark;
+                        let rHighX = vals.length || 72.0, rLowY = (vals.length || 72.0) * tan, rHighY = (vals.fenceHeight || 70) + (vals.length || 72.0) * tan;
 
-                    if (resolvedBot) {
+                        const rightPart = currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models && (currentModel.models.posts.models.rightPost || currentModel.models.posts.models.right);
 
-                        const botText = String(resolvedBot);
+                        if (rightPart && window.makerjs) {
 
-                        const startX = (!isGates && vals.wantLeftPost === 'no') ? 0 : (leftPostW || 0);
+                            const ext = makerjs.measure.modelExtents(rightPart);
 
-                        const endX = (!isGates && vals.wantRightPost === 'no') ? vals.length : (vals.length - (rightPostW || 0));
+                            if (ext && !isNaN(ext.high[0])) {
 
-                        const targetCx = (tan >= 0) ? (startX + 1.0) : (endX - 1.0);
+                                rHighX = ext.high[0];
 
-                        const targetCy = (typeof panelBotY !== 'undefined' ? panelBotY : 0) + targetCx * tan;
+                                rLowY = ext.low[1];
 
-                        const pBot = cadToPdf(targetCx, targetCy);
+                                rHighY = ext.high[1];
 
+                            }
 
+                        }
 
-                        const labelLeftX = pOrigin[0] - 32.0;
+                        const pRightMid = cadToPdf(rHighX, rLowY + (rHighY - rLowY) * 0.5);
 
-                        const labelY = datumY + 13.5;
-
-                        const botTextW = doc.getTextWidth(botText) || 4.0;
-
-                        const lineStartX = labelLeftX + botTextW + 1.5;
-
-                        const landingEndX = lineStartX + 6.0;
-
-
-
-                        doc.setFillColor(255, 255, 255);
-
-                        doc.rect(labelLeftX - 0.5, labelY - 2.2, botTextW + 1.0, 3.2, 'F');
-
-                        doc.text(botText, labelLeftX, labelY + 1.0, { align: "left" });
-
-                        doc.line(lineStartX, labelY, landingEndX, labelY);
-
-                        doc.line(landingEndX, labelY, pBot[0], pBot[1]);
-
-                        const angleBot = Math.atan2(pBot[1] - labelY, pBot[0] - landingEndX);
-
-                        drawArrowhead(pBot[0], pBot[1], angleBot, 1.2);
+                        drawMaskedVerticalMark(rText, pRightMid[0] + 3.2, pRightMid[1]);
 
                     }
 
+                    // 3. MID POST MARK (e.g. c55) - vertical cleanly along left face of first mid post
 
-
-                    // 3. MID POST MARK (e.g. b55) below bottom runner mark at bottom-left (per Snap 2)
-
-                    const resolvedMid = (typeof markMap !== 'undefined' && markMap[midPostMark]) ? markMap[midPostMark] : midPostMark;
+                    const resolvedMidPost = (typeof markMap !== 'undefined' && markMap[midPostMark]) ? markMap[midPostMark] : midPostMark;
 
                     const midPostCountSlopedHere = (vals.midPosts && vals.midPosts !== 'none' && vals.midPosts !== 'no')
 
@@ -43144,21 +43146,13 @@ if (botMark) {
 
                         : 0;
 
-                    const resolvedMidCentersHere = (vals.midPostCenters && Array.isArray(vals.midPostCenters) && vals.midPostCenters.length > 0)
+                    if (resolvedMidPost && midPostCountSlopedHere > 0) {
 
-                        ? vals.midPostCenters
+                        const midText = String(resolvedMidPost);
 
-                        : (midPostCountSlopedHere > 0 ? [(vals.length || 72.0) / 2] : []);
+                        let mpX = (vals.length || 72.0) / 2 - 1.0;
 
-
-
-                    if (resolvedMid && midPostCountSlopedHere > 0 && resolvedMidCentersHere.length > 0) {
-
-                        const midText = String(resolvedMid);
-
-                        const midCx = resolvedMidCentersHere[0];
-
-                        let midCy = (typeof panelBotY !== 'undefined' ? panelBotY : 0) + midCx * tan;
+                        let mpMidY = botElevLocal + mpX * tan + ((vals.fenceHeight || 70) - botElevLocal) * 0.45;
 
                         if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
 
@@ -43170,9 +43164,11 @@ if (botMark) {
 
                                 const pExt = makerjs.measure.modelExtents(pModels[mpKeys[0]]);
 
-                                if (pExt && pExt.low && !isNaN(pExt.low[1])) {
+                                if (pExt && !isNaN(pExt.low[0])) {
 
-                                    midCy = pExt.low[1];
+                                    mpX = pExt.low[0];
+
+                                    mpMidY = pExt.low[1] + (pExt.high[1] - pExt.low[1]) * 0.42;
 
                                 }
 
@@ -43180,105 +43176,231 @@ if (botMark) {
 
                         }
 
-                        const pMid = cadToPdf(midCx, midCy);
+                        const pMidPost = cadToPdf(mpX, mpMidY);
 
-
-
-                        const labelLeftX = pOrigin[0] - 32.0;
-
-                        const labelY = datumY + 20.5;
-
-                        const midTextW = doc.getTextWidth(midText) || 4.0;
-
-                        const lineStartX = labelLeftX + midTextW + 1.5;
-
-                        const landingEndX = lineStartX + 6.0;
-
-
-
-                        doc.setFillColor(255, 255, 255);
-
-                        doc.rect(labelLeftX - 0.5, labelY - 2.2, midTextW + 1.0, 3.2, 'F');
-
-                        doc.text(midText, labelLeftX, labelY + 1.0, { align: "left" });
-
-                        doc.line(lineStartX, labelY, landingEndX, labelY);
-
-                        doc.line(landingEndX, labelY, pMid[0], pMid[1]);
-
-                        const angleMid = Math.atan2(pMid[1] - labelY, pMid[0] - landingEndX);
-
-                        drawArrowhead(pMid[0], pMid[1], angleMid, 1.2);
+                        drawMaskedVerticalMark(midText, pMidPost[0] - 1.4, pMidPost[1]);
 
                     }
 
+                    // 4. BOTTOM RUNNER MARK(S) (e.g. a55) - parallel along bottom edge of bottom runner, deduplicated per mark
 
+                    const labeledBotMarks = new Set();
 
-                    // 4. ADDITIONAL BOTTOM RUNNER SPANS (Bay 2+)
+                    const botSpansToLabel = (fenceRunnerSpans && fenceRunnerSpans.length > 0)
 
-                    if (botMark && fenceRunnerSpans && fenceRunnerSpans.length > 1) {
+                        ? fenceRunnerSpans
 
-                        for (let sIdx = 1; sIdx < fenceRunnerSpans.length; sIdx++) {
+                        : [{ x1: hasLeftPostLocal ? (leftPostW || 0) : 0, x2: hasRightPostLocal ? ((vals.length || 72.0) - (rightPostW || 0)) : (vals.length || 72.0) }];
 
-                            const span = fenceRunnerSpans[sIdx];
+                    if (botMark) {
 
-                            const segRawMark = botMark + '_span_' + sIdx;
+                        botSpansToLabel.forEach((span, sIdx) => {
 
-                            const resolvedSeg = (typeof markMap !== 'undefined' && markMap[segRawMark]) ? markMap[segRawMark] : (typeof markMap !== 'undefined' && markMap[botMark] ? markMap[botMark] : botMark);
+                            const rawKey = sIdx === 0 ? botMark : (botMark + '_span_' + sIdx);
 
-                            const segText = String(resolvedSeg);
+                            const resolvedSeg = (typeof markMap !== 'undefined' && markMap[rawKey])
 
-                            const segTextW = doc.getTextWidth(segText) || 4.0;
+                                ? markMap[rawKey]
 
+                                : ((typeof markMap !== 'undefined' && markMap[botMark]) ? markMap[botMark] : botMark);
 
+                            const segText = String(resolvedSeg || '');
 
-                            const targetCx = (tan >= 0)
+                            if (!segText || labeledBotMarks.has(segText)) return;
 
-                                ? (span.x1 + Math.min(8.0, (span.x2 - span.x1) * 0.4))
+                            labeledBotMarks.add(segText);
 
-                                : (span.x2 - Math.min(8.0, (span.x2 - span.x1) * 0.4));
+                            const targetCx = span.x1 + (span.x2 - span.x1) * ((tan >= 0) ? 0.35 : 0.65);
 
-                            const targetCy = (typeof panelBotY !== 'undefined' ? panelBotY : 0) + targetCx * tan;
+                            const targetCy = botElevLocal + targetCx * tan;
 
-                            const pTarget = cadToPdf(targetCx, targetCy);
+                            const pBot = cadToPdf(targetCx, targetCy);
 
+                            // Offset perpendicular BELOW bottom runner by 3.6mm
 
+                            const nx = Math.sin(rad);
 
-                            // Place label below the bottom runner, above the bay dimension line
+                            const ny = Math.cos(rad);
 
-                            const labelX = (tan >= 0) ? (pTarget[0] + 6.0) : (pTarget[0] - segTextW - 6.0);
+                            drawMaskedRotatedMark(segText, pBot[0] + nx * 3.6, pBot[1] + ny * 3.6, safeSlope);
 
-                            const labelY = pTarget[1] + 10.0;
+                        });
 
-                            const shoulderLeft = labelX - 1.2;
+                    }
 
-                            const shoulderRight = labelX + segTextW + 1.2;
+                    // 5. MID RUNNER MARK (if present and distinct) - parallel above mid runner
 
-                            const shoulderY = labelY + 1.2;
+                    if (midMark) {
 
+                        const resolvedMidR = resolveMark(midMark);
 
+                        const resolvedBotR = resolveMark(botMark);
 
-                            doc.setFillColor(255, 255, 255);
+                        const resolvedTopR = resolveMark(topMark);
 
-                            doc.rect(labelX - 0.8, labelY - 2.4, segTextW + 1.6, 3.2, 'F');
+                        if (resolvedMidR && resolvedMidR !== resolvedBotR && resolvedMidR !== resolvedTopR) {
 
-                            doc.text(segText, labelX, labelY, { align: "left" });
+                            const midGapVal = (vals.midRailGap !== undefined && vals.midRailGap !== '') ? parseFloat(vals.midRailGap) : 6.0;
+
+                            const targetCx = (vals.length || 72.0) * 0.5;
+
+                            const targetCy = botElevLocal + (botH || 2.0) + midGapVal + (midH || 2.0) + targetCx * tan;
+
+                            const pMidR = cadToPdf(targetCx, targetCy);
+
+                            const nx = -Math.sin(rad);
+
+                            const ny = -Math.cos(rad);
+
+                            drawMaskedRotatedMark(String(resolvedMidR), pMidR[0] + nx * 2.4, pMidR[1] + ny * 2.4, safeSlope);
+
+                        }
+
+                    }
+
+                    // 6. PICKET MARK (e.g. d55) - clean short leader from outermost high-end picket into open right/left space (like Snap 2)
+
+                    const resolvedPick = (typeof markMap !== 'undefined' && markMap[picketMark]) ? markMap[picketMark] : picketMark;
+
+                    if (resolvedPick) {
+
+                        const pickText = String(resolvedPick);
+
+                        let pickCx = (tan >= 0) ? ((vals.length || 72.0) - (rightPostW || 0) - (vals.picketSpacing || 4.0)) : ((leftPostW || 0) + (vals.picketSpacing || 4.0));
+
+                        let pickCy = botElevLocal + pickCx * tan + ((vals.fenceHeight || 70.0) - botElevLocal) * 0.55;
+
+                        const picketsModels = currentModel && currentModel.models && currentModel.models.pickets && currentModel.models.pickets.models;
+
+                        if (picketsModels && window.makerjs) {
+
+                            const pKeys = Object.keys(picketsModels);
+
+                            if (pKeys.length > 0) {
+
+                                let chosenExt = null;
+
+                                pKeys.forEach(k => {
+
+                                    const pm = picketsModels[k];
+
+                                    const targetM = (pm && pm.models && pm.models.upper) ? pm.models.upper : pm;
+
+                                    if (targetM) {
+
+                                        const ext = makerjs.measure.modelExtents(targetM);
+
+                                        if (ext && !isNaN(ext.low[0])) {
+
+                                            if (!chosenExt || ((tan >= 0) ? (ext.high[0] > chosenExt.high[0]) : (ext.low[0] < chosenExt.low[0]))) {
+
+                                                chosenExt = ext;
+
+                                            }
+
+                                        }
+
+                                    }
+
+                                });
+
+                                if (chosenExt) {
+
+                                    pickCx = (chosenExt.low[0] + chosenExt.high[0]) * 0.5;
+
+                                    pickCy = chosenExt.low[1] + (chosenExt.high[1] - chosenExt.low[1]) * 0.52;
+
+                                }
+
+                            }
+
+                        }
+
+                        const pPick = cadToPdf(pickCx, pickCy);
+
+                        const sideDir = (tan >= 0) ? 1 : -1;
+
+                        const outerEdgePdfX = cadToPdf((tan >= 0) ? (vals.length || 72.0) : 0, 0)[0];
+
+                        const landX = outerEdgePdfX + sideDir * 15.0;
+
+                        const landY = pPick[1] + 15.0;
+
+                        const pickTextW = doc.getTextWidth(pickText) || 4.0;
+
+                        const shoulderEndX = landX + sideDir * 4.0;
+
+                        doc.setDrawColor(0, 0, 0);
+
+                        doc.setLineWidth(0.2);
+
+                        doc.line(pPick[0], pPick[1], landX, landY);
+
+                        doc.line(landX, landY, shoulderEndX, landY);
+
+                        const angPick = Math.atan2(pPick[1] - landY, pPick[0] - landX);
+
+                        drawArrowhead(pPick[0], pPick[1], angPick, 1.2);
+
+                        const txtX = shoulderEndX + sideDir * 1.2;
+
+                        doc.setFillColor(255, 255, 255);
+
+                        if (sideDir > 0) {
+
+                            doc.rect(txtX - 0.5, landY - 2.0, pickTextW + 1.2, 3.0, 'F');
+
+                            doc.text(pickText, txtX, landY + 0.8, { align: 'left' });
+
+                        } else {
+
+                            doc.rect(txtX - pickTextW - 0.7, landY - 2.0, pickTextW + 1.2, 3.0, 'F');
+
+                            doc.text(pickText, txtX, landY + 0.8, { align: 'right' });
+
+                        }
+
+                    }
+
+                    // 7. CAP PLATE MARK (if enabled) - clean short callout above low-end post
+
+                    if (vals.capPlateMode === 'yes' && (vals.wantLeftPost !== 'no' || isGates)) {
+
+                        const capItem = (consolidatedBomItems || window._lastConsolidatedBomItems || []).find(it => it.remark === 'CAP PLATE' && !it.isLoosePost);
+
+                        if (capItem && capItem.mark) {
+
+                            const safeTopGapLocal = (typeof vals.topGap !== 'undefined' && !isNaN(parseFloat(vals.topGap))) ? Math.max(0, parseFloat(vals.topGap)) : 0;
+
+                            const postTopYLocal = isGates ? (vals.fenceHeight || 70) : ((vals.fenceHeight || 70) + safeTopGapLocal);
+
+                            const capT = parseFloat(vals.capPlateThickness !== undefined ? vals.capPlateThickness : 0.25) || 0.25;
+
+                            const pCap = cadToPdf((leftPostW || 2.0) / 2, postTopYLocal + capT);
+
+                            const capTxt = String(resolveMark(capItem.mark));
+
+                            const capW = doc.getTextWidth(capTxt) || 4.0;
+
+                            const lx = pCap[0] - 5.0;
+
+                            const ly = pCap[1] - 5.0;
 
                             doc.setDrawColor(0, 0, 0);
 
                             doc.setLineWidth(0.2);
 
-                            doc.line(shoulderLeft, shoulderY, shoulderRight, shoulderY);
+                            doc.line(pCap[0], pCap[1], lx, ly);
 
+                            doc.line(lx, ly, lx - 3.5, ly);
 
+                            drawArrowhead(pCap[0], pCap[1], Math.atan2(pCap[1] - ly, pCap[0] - lx), 1.1);
 
-                            const leaderAttachX = (tan >= 0) ? shoulderLeft : shoulderRight;
+                            doc.setFillColor(255, 255, 255);
 
-                            doc.line(leaderAttachX, shoulderY, pTarget[0], pTarget[1]);
+                            doc.rect(lx - 4.5 - capW, ly - 1.8, capW + 1.0, 2.8, 'F');
 
-                            const angleSeg = Math.atan2(pTarget[1] - shoulderY, pTarget[0] - leaderAttachX);
-
-                            drawArrowhead(pTarget[0], pTarget[1], angleSeg, 1.2);
+                            doc.text(capTxt, lx - 4.0, ly + 0.8, { align: 'right' });
 
                         }
 
@@ -43588,7 +43710,7 @@ if (botMark) {
 
                 // Right Post / Runner leader
 
-                if (rightMark && (isGates || vals.wantRightPost !== 'no') && rightMark !== leftMark) {
+                if (rightMark && (isGates || vals.wantRightPost !== 'no') && rightMark !== leftMark && !isSlopedLocal) {
 
                     const safeTopGap = (typeof vals.topGap !== 'undefined' && !isNaN(parseFloat(vals.topGap))) ? Math.max(0, parseFloat(vals.topGap)) : 0;
 
@@ -44064,35 +44186,59 @@ if (botMark) {
 
                 let cadBottomPdfY = Math.max(pdfY + drawH, cadToPdf(0, 0)[1]);
 
+                if (isSlopedFence && window.makerjs && currentModel) {
+
+                    const fullExtT = makerjs.measure.modelExtents(currentModel);
+
+                    if (fullExtT && fullExtT.low && !isNaN(fullExtT.low[1])) {
+
+                        cadBottomPdfY = Math.max(cadBottomPdfY, cadToPdf(0, fullExtT.low[1])[1]);
+
+                    }
+
+                }
+
                 const hasBotRail = (vals.botRailType && vals.botRailType !== 'none');
 
                 const hasPostsLocal = (vals.wantLeftPost !== 'no' && vals.postType !== 'none') || (vals.wantRightPost !== 'no' && vals.postType !== 'none');
 
                 const hasMidPostsLocal = (vals.midPosts && vals.midPosts !== 'none' && vals.midPosts !== 'no');
 
-                const shouldShowBotDim = hasBotRail && (isSlopedFence || hasPostsLocal || hasMidPostsLocal);
+                if (isSlopedFence) {
 
-                if (shouldShowBotDim) {
+                    // Snap 2 style: 3 horizontal dimension rows sit cleanly below lowest CAD geometry (+22.5mm)
 
-                    const panelBotY = hasPostsLocal ? ((vals.botRailElevation !== undefined && vals.botRailElevation !== '' && !isNaN(parseFloat(vals.botRailElevation))) ? parseFloat(vals.botRailElevation) : 0) : 0;
+                    const hasRow2Title = hasMidPostsLocal || (!isGates && hasPostsLocal);
 
-                    const runnerPdfY = cadToPdf(0, panelBotY)[1];
+                    cadBottomPdfY = cadBottomPdfY + (hasRow2Title ? 23.0 : 16.0);
 
-                    const postBottomPdfY = hasPostsLocal ? cadToPdf(0, 0)[1] : runnerPdfY;
+                } else {
 
-                    const postDropMm = Math.max(0, postBottomPdfY - runnerPdfY);
+                    const shouldShowBotDim = hasBotRail && (hasPostsLocal || hasMidPostsLocal);
 
-                    const hasBottomLabels = !isSlopedFence && (botMark || (picketMark && hasPostsLocal));
+                    if (shouldShowBotDim) {
 
-                    const dimBotRunnerOffset = isSlopedFence ? 28.0 : Math.max(hasBottomLabels ? 25.0 : 16.0, (postDropMm < 30.0 ? postDropMm + 18.0 : 0));
+                        const panelBotY = hasPostsLocal ? ((vals.botRailElevation !== undefined && vals.botRailElevation !== '' && !isNaN(parseFloat(vals.botRailElevation))) ? parseFloat(vals.botRailElevation) : 0) : 0;
 
-                    const botDimPdfY = runnerPdfY + dimBotRunnerOffset + 2.5;
+                        const runnerPdfY = cadToPdf(0, panelBotY)[1];
 
-                    cadBottomPdfY = Math.max(cadBottomPdfY, botDimPdfY);
+                        const postBottomPdfY = hasPostsLocal ? cadToPdf(0, 0)[1] : runnerPdfY;
+
+                        const postDropMm = Math.max(0, postBottomPdfY - runnerPdfY);
+
+                        const hasBottomLabels = (botMark || (picketMark && hasPostsLocal));
+
+                        const dimBotRunnerOffset = Math.max(hasBottomLabels ? 25.0 : 16.0, (postDropMm < 30.0 ? postDropMm + 18.0 : 0));
+
+                        const botDimPdfY = runnerPdfY + dimBotRunnerOffset + 2.5;
+
+                        cadBottomPdfY = Math.max(cadBottomPdfY, botDimPdfY);
+
+                    }
 
                 }
 
-                let mmCenterY = isSlopedFence ? Math.min(232.0, Math.max(225.0, cadBottomPdfY + 32.0)) : (cadBottomPdfY + 14.0);
+                let mmCenterY = isSlopedFence ? Math.min(232.0, Math.max(cadBottomPdfY + 10.5, (cadBottomPdfY + 238.0) / 2 - 2.0)) : (cadBottomPdfY + 14.0);
 
                 if (mmCenterY + 5.5 > 238.0) {
 
@@ -45238,7 +45384,13 @@ if (botMark) {
 
                         }
 
-                        doc.text(txt, x, y, { align: "center", angle: ang });
+                        const aRadText = (ang || 0) * Math.PI / 180;
+
+                        const sxText = x - (tW / 2) * Math.cos(aRadText);
+
+                        const syText = y + (tW / 2) * Math.sin(aRadText);
+
+                        doc.text(txt, sxText, syText, { angle: ang });
 
                     }
 
@@ -46036,7 +46188,7 @@ if (botMark) {
 
 
 
-                function drawHorizontalCadDimension(x1, cadY1, x2, cadY2, dimPdfY, text, useTicks = false) {
+                function drawHorizontalCadDimension(x1, cadY1, x2, cadY2, dimPdfY, text, useTicks = false, allowOutwardExt = true) {
 
                     const p1 = cadToPdf(x1, cadY1);
 
@@ -46048,15 +46200,19 @@ if (botMark) {
 
                     const extOverhang = 1.8;
 
+                    const extDir1 = (dimPdfY >= p1[1]) ? 1 : -1;
+
+                    const extDir2 = (dimPdfY >= p2[1]) ? 1 : -1;
+
 
 
                     doc.setDrawColor(0, 0, 0);
 
                     doc.setLineWidth(0.2);
 
-                    doc.line(p1[0], p1[1], d1[0], d1[1] - extOverhang);
+                    doc.line(p1[0], p1[1], d1[0], d1[1] + extDir1 * extOverhang);
 
-                    doc.line(p2[0], p2[1], d2[0], d2[1] - extOverhang);
+                    doc.line(p2[0], p2[1], d2[0], d2[1] + extDir2 * extOverhang);
 
                     doc.line(d1[0], d1[1], d2[0], d2[1]);
 
@@ -46096,21 +46252,37 @@ if (botMark) {
 
                     doc.setFont('helvetica', 'bold');
 
-                    doc.setFontSize(7.0 * (customDimFontSize / 12.0));
+                    let fSize = 6.8 * (customDimFontSize / 12.0);
+
+                    doc.setFontSize(fSize);
 
                     doc.setTextColor(0, 0, 0);
 
                     const lenPdf = Math.abs(d2[0] - d1[0]);
 
-                    const textWidthMm = doc.getTextWidth(text);
+                    let textWidthMm = doc.getTextWidth(text);
 
-                    const fitsInGap = (lenPdf >= (textWidthMm + 1.0));
-
-
+                    let fitsInGap = (lenPdf >= (textWidthMm + 0.8));
 
                     if (!fitsInGap) {
 
-                        const extOut = Math.max(textWidthMm + 4.0, 7.0);
+                        // Try compact font for narrow interior gaps (e.g. 4" beside mid post)
+
+                        fSize = 5.4 * (customDimFontSize / 12.0);
+
+                        doc.setFontSize(fSize);
+
+                        textWidthMm = doc.getTextWidth(text);
+
+                        fitsInGap = (lenPdf >= (textWidthMm + 0.4));
+
+                    }
+
+
+
+                    if (!fitsInGap && allowOutwardExt) {
+
+                        const extOut = Math.max(textWidthMm + 3.5, 6.0);
 
                         const cadLenVal = (typeof cadLen !== 'undefined') ? cadLen : ((typeof vals !== 'undefined' && vals.length) ? parseFloat(vals.length) : 144.0);
 
@@ -46120,7 +46292,7 @@ if (botMark) {
 
                         const isRightEnd = (d2[0] >= d1[0] ? extendTowardsRight : !extendTowardsRight);
 
-                        const textY = dimPdfY - 1.8;
+                        const textY = dimPdfY - 1.4;
 
 
 
@@ -46148,11 +46320,11 @@ if (botMark) {
 
                         }
 
-                        const tH = 3.2;
+                        const tH = 2.8;
 
                         doc.setFillColor(255, 255, 255);
 
-                        doc.rect(txOut - textWidthMm/2 - 0.8, textY - 2.4, textWidthMm + 1.6, tH, 'F');
+                        doc.rect(txOut - textWidthMm/2 - 0.6, textY - 2.1, textWidthMm + 1.2, tH, 'F');
 
                         doc.text(text, txOut, textY, { align: "center" });
 
@@ -46166,11 +46338,11 @@ if (botMark) {
 
                     const textY = dimPdfY - 1.2;
 
-                    const tH = 3.2;
+                    const tH = 2.8;
 
                     doc.setFillColor(255, 255, 255);
 
-                    doc.rect(midX - textWidthMm/2 - 0.8, textY - 2.4, textWidthMm + 1.6, tH, 'F');
+                    doc.rect(midX - textWidthMm/2 - 0.5, textY - 2.1, textWidthMm + 1.0, tH, 'F');
 
                     doc.text(text, midX, textY, { align: "center" });
 
@@ -46178,7 +46350,271 @@ if (botMark) {
 
 
 
-                if (isGates || numSpans === 1) {
+                if (isSlopedFence) {
+
+                    // === SNAP 2 PROFESSIONAL SLOPED FENCE LAYOUT ===
+
+                    // 1. TOP (Parallel / Aligned): Single clean overall sloped length above top runner
+
+                    const topClearOffset = -11.0 - (safeTopGap > 0.01 ? (safeTopGap * pdfScale) : 0);
+
+                    const slopedOverallLen = cadLen / Math.cos(rad);
+
+                    if (!isTrashGate) {
+
+                        drawCadDimension(0, yTop(0), cadLen, yTop(cadLen), topClearOffset, formatFraction(slopedOverallLen), "top", true);
+
+                    }
+
+
+
+                    // 2. BOTTOM (Horizontal Plan / Run Dimensions): 3 clean stacked rows below entire panel
+
+                    let slopedGeomBotPdfY = Math.max(pdfY + drawH, cadToPdf(0, lowestCadY)[1]);
+
+                    if (window.makerjs && currentModel) {
+
+                        const fullExtB = makerjs.measure.modelExtents(currentModel);
+
+                        if (fullExtB && fullExtB.low && !isNaN(fullExtB.low[1])) {
+
+                            slopedGeomBotPdfY = Math.max(slopedGeomBotPdfY, cadToPdf(0, fullExtB.low[1])[1]);
+
+                        }
+
+                    }
+
+                    // Helper to find exact vertical extension start Y (bottom edge of bottom runner or post bottom)
+
+                    let leftPostBotCadY = yBot(0);
+
+                    let rightPostBotCadY = yBot(cadLen);
+
+                    const midPostBotMap = [];
+
+                    if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
+
+                        const pMods = currentModel.models.posts.models;
+
+                        if (pMods.leftPost) {
+
+                            const pe = makerjs.measure.modelExtents(pMods.leftPost);
+
+                            if (pe && !isNaN(pe.low[1])) leftPostBotCadY = pe.low[1];
+
+                        }
+
+                        if (pMods.rightPost) {
+
+                            const pe = makerjs.measure.modelExtents(pMods.rightPost);
+
+                            if (pe && !isNaN(pe.low[1])) rightPostBotCadY = pe.low[1];
+
+                        }
+
+                        Object.keys(pMods).forEach(k => {
+
+                            if (k.startsWith('midPost')) {
+
+                                const pe = makerjs.measure.modelExtents(pMods[k]);
+
+                                if (pe && !isNaN(pe.low[0])) {
+
+                                    midPostBotMap.push({ cx: (pe.low[0] + pe.high[0]) / 2, lowY: pe.low[1] });
+
+                                }
+
+                            }
+
+                        });
+
+                    }
+
+                    const getExtStartY = (x) => {
+
+                        let y = yBot(x);
+
+                        if (hasLeftPost && x <= (leftPostW || 2.0) + 0.1) y = Math.min(y, leftPostBotCadY);
+
+                        if (hasRightPost && x >= cadLen - (rightPostW || 2.0) - 0.1) y = Math.min(y, rightPostBotCadY);
+
+                        for (let m = 0; m < midPostBotMap.length; m++) {
+
+                            if (Math.abs(x - midPostBotMap[m].cx) <= 1.5) {
+
+                                y = Math.min(y, midPostBotMap[m].lowY);
+
+                            }
+
+                        }
+
+                        return y;
+
+                    };
+
+
+
+                    const row1Y = slopedGeomBotPdfY + 6.5;
+
+                    const showRow2 = (numSpans > 1) || (!isGates && hasPosts);
+
+                    const row2Y = slopedGeomBotPdfY + 15.0;
+
+                    const row3Y = showRow2 ? (slopedGeomBotPdfY + 21.5) : (slopedGeomBotPdfY + 14.5);
+
+
+
+                    // Collect all picket centers
+
+                    const allPicketCentersSloped = [];
+
+                    if (window.makerjs && currentModel && currentModel.models && currentModel.models.pickets && currentModel.models.pickets.models) {
+
+                        const pModels = currentModel.models.pickets.models;
+
+                        Object.keys(pModels).forEach(k => {
+
+                            const ext = makerjs.measure.modelExtents(pModels[k]);
+
+                            if (ext && !isNaN(ext.low[0])) {
+
+                                allPicketCentersSloped.push((ext.low[0] + ext.high[0]) / 2);
+
+                            }
+
+                        });
+
+                    }
+
+                    allPicketCentersSloped.sort((a, b) => a - b);
+
+
+
+                    // Build horizontal span dividers
+
+                    const spanDividersSloped = [];
+
+                    const sStartX = hasLeftPost ? (leftPostW / 2) : 0;
+
+                    spanDividersSloped.push(sStartX);
+
+                    if (numSpans > 1 && resolvedMidCenters && resolvedMidCenters.length > 0) {
+
+                        resolvedMidCenters.forEach(cx => spanDividersSloped.push(cx));
+
+                    }
+
+                    const sEndX = hasRightPost ? (cadLen - rightPostW / 2) : cadLen;
+
+                    spanDividersSloped.push(sEndX);
+
+
+
+                    // Row 1: Picket spacing breakdown per span (Horizontal)
+
+                    if (hasPickets && allPicketCentersSloped.length > 0) {
+
+                        for (let i = 0; i < spanDividersSloped.length - 1; i++) {
+
+                            const s1 = spanDividersSloped[i];
+
+                            const s2 = spanDividersSloped[i + 1];
+
+                            const spanPickets = allPicketCentersSloped.filter(cx => cx > (s1 + 0.05) && cx < (s2 - 0.05));
+
+                            const isFirstBay = (i === 0);
+
+                            const isLastBay = (i === spanDividersSloped.length - 2);
+
+
+
+                            if (spanPickets.length > 1) {
+
+                                const fp = spanPickets[0];
+
+                                const lp = spanPickets[spanPickets.length - 1];
+
+                                const fGap = fp - s1;
+
+                                const lGap = s2 - lp;
+
+                                const pSpan = lp - fp;
+
+                                const spCount = spanPickets.length - 1;
+
+                                const actSpc = pSpan / spCount;
+
+
+
+                                drawHorizontalCadDimension(s1, getExtStartY(s1), fp, getExtStartY(fp), row1Y, formatFraction(fGap), true, isFirstBay);
+
+                                drawHorizontalCadDimension(fp, getExtStartY(fp), lp, getExtStartY(lp), row1Y, formatFraction(pSpan), true, false);
+
+                                drawHorizontalCadDimension(lp, getExtStartY(lp), s2, getExtStartY(s2), row1Y, formatFraction(lGap), true, isLastBay);
+
+
+
+                                const eqText = `${spCount} EQ SPA @ ${formatFraction(actSpc)}`;
+
+                                const pMidX = (cadToPdf(fp, 0)[0] + cadToPdf(lp, 0)[0]) / 2;
+
+                                doc.setFont('helvetica', 'bold');
+
+                                doc.setFontSize(4.8);
+
+                                doc.setTextColor(0, 0, 0);
+
+                                doc.text(eqText, pMidX, row1Y + 2.6, { align: "center" });
+
+                            } else if (spanPickets.length === 1) {
+
+                                const pCx = spanPickets[0];
+
+                                drawHorizontalCadDimension(s1, getExtStartY(s1), pCx, getExtStartY(pCx), row1Y, formatFraction(pCx - s1), true, isFirstBay);
+
+                                drawHorizontalCadDimension(pCx, getExtStartY(pCx), s2, getExtStartY(s2), row1Y, formatFraction(s2 - pCx), true, isLastBay);
+
+                            } else {
+
+                                drawHorizontalCadDimension(s1, getExtStartY(s1), s2, getExtStartY(s2), row1Y, formatFraction(s2 - s1), true, false);
+
+                            }
+
+                        }
+
+                    }
+
+
+
+                    // Row 2: Horizontal bay-to-bay run dimensions (True horizontal run!)
+
+                    if (showRow2) {
+
+                        for (let i = 0; i < spanDividersSloped.length - 1; i++) {
+
+                            const s1 = spanDividersSloped[i];
+
+                            const s2 = spanDividersSloped[i + 1];
+
+                            drawHorizontalCadDimension(s1, getExtStartY(s1), s2, getExtStartY(s2), row2Y, formatFraction(s2 - s1), true, false);
+
+                        }
+
+                    }
+
+
+
+                    // Row 3: Overall horizontal run length (0 to cadLen)
+
+                    if (!isTrashGate) {
+
+                        drawHorizontalCadDimension(0, getExtStartY(0), cadLen, getExtStartY(cadLen), row3Y, formatFraction(cadLen), false, false);
+
+                    }
+
+
+
+                } else if (isGates || numSpans === 1) {
 
                     // --- GATES & SINGLE-SPAN PANELS: 2 OR 3 TOP DIMENSION LINES ---
 
@@ -46606,7 +47042,7 @@ if (botMark) {
 
                 const hasBotRail = (vals.botRailType && vals.botRailType !== 'none');
 
-                const shouldShowBotDim = hasBotRail && (isSlopedFence || hasPosts || hasMidPosts);
+                const shouldShowBotDim = !isSlopedFence && hasBotRail && (hasPosts || hasMidPosts);
 
                 if (shouldShowBotDim) {
 
@@ -46710,23 +47146,7 @@ if (botMark) {
 
                 // Drawn after bottom dimensions to guarantee 100% continuous line with no white breaks
 
-                if (isSlopedFence) {
-
-                    const datumStartX = (tan >= 0) ? (cadToPdf(0, 0)[0]) : (cadToPdf(0, 0)[0] - 24.0);
-
-                    const datumEndX = (tan >= 0) ? (cadToPdf(len, 0)[0] + 44.0) : (cadToPdf(len, 0)[0]);
-
-                    doc.setDrawColor(0, 0, 0);
-
-                    doc.setLineWidth(0.35);
-
-                    doc.setLineDashPattern([1.2, 1.2], 0);
-
-                    doc.line(datumStartX, datumPdfY, datumEndX, datumPdfY);
-
-                    doc.setLineDashPattern([], 0); // reset to solid
-
-                }
+                // Baseline datum line omitted in Snap 2 sloped layout to keep underside clean
 
 
 
@@ -46940,509 +47360,551 @@ if (botMark) {
 
                 if (isSlopedFence) {
 
-                    const actualLeftPostW = (!isGates && vals.wantLeftPost === 'no') ? 0 : (leftPostW || 0);
-
-                    const actualRightPostW = (!isGates && vals.wantRightPost === 'no') ? 0 : (rightPostW || 0);
-
-
+                    // === SNAP 2 HEIGHT DIMENSIONS & UNDERSIDE SLOPE TRIANGLE ===
 
                     const highX = (tan >= 0) ? len : 0;
 
                     const lowX = (tan >= 0) ? 0 : len;
 
-                    const highSide = (tan >= 0) ? "right" : "left";
+                    const cosSlope = Math.cos(rad);
 
-                    const lowSide = (tan >= 0) ? "left" : "right";
+                    const hasLeftPostS = (!isGates && vals.wantLeftPost !== 'no' && vals.postType !== 'none');
 
-                    const highMult = (tan >= 0) ? 1 : -1;
-
-                    const lowMult = (tan >= 0) ? -1 : 1;
+                    const hasRightPostS = (!isGates && vals.wantRightPost !== 'no' && vals.postType !== 'none');
 
 
 
-                    const hasRightPost = (!isGates && vals.wantRightPost !== 'no' && vals.postType !== 'none');
+                    // 1. LOW END: Single clean vertical post / panel height (like Snap 2 left side)
 
-                    const midPostCountSloped = (vals.midPosts && vals.midPosts !== 'none' && vals.midPosts !== 'no')
+                    const lowHasPost = (tan >= 0) ? hasLeftPostS : hasRightPostS;
 
-                        ? (vals.midPostCenters ? vals.midPostCenters.length : (parseInt(vals.midPostCount) || 0))
+                    const lowDimOffset = (tan >= 0) ? -12.0 : 12.0;
 
-                        : 0;
-
-                    const hasMidPostsSloped = (midPostCountSloped > 0);
+                    const lowTextSide = (tan >= 0) ? "left" : "below";
 
 
 
-                    // Left Side Dimensions (at x = 0):
+                    if (lowHasPost) {
 
-                    const lRunnerTopY = yTop(0);
+                        let pTopY = yTop(lowX) + safeTopGap;
 
-                    const lRunnerBotY = yBot(0);
+                        let pBotY = pTopY - (parseFloat(vals.postHeight) || 72.0);
 
-                    const panelHLeft = (lRunnerTopY - topH) - lRunnerBotY;
+                        const postKey = (tan >= 0) ? 'leftPost' : 'rightPost';
 
-                    const riseToDatumLeft = lRunnerBotY - lowestCadY;
+                        if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models && currentModel.models.posts.models[postKey]) {
 
-                    // Line 1 (offset -12): Top runner thickness & panel height
+                            const pExt = makerjs.measure.modelExtents(currentModel.models.posts.models[postKey]);
 
-                    drawCadDimension(0, lRunnerTopY - topH, 0, lRunnerTopY, -12, formatFraction(topH), "left", true);
+                            if (pExt && !isNaN(pExt.low[1]) && !isNaN(pExt.high[1])) {
 
-                    drawCadDimension(0, lRunnerBotY, 0, lRunnerTopY - topH, -12, formatFraction(panelHLeft), "left", true);
+                                pBotY = pExt.low[1];
 
-                    if (riseToDatumLeft > 0.05) {
+                                pTopY = pExt.high[1];
 
-                        drawCadDimension(0, lowestCadY, 0, lRunnerBotY, -12, formatFraction(riseToDatumLeft), "left", true);
+                            }
 
-                    }
+                        }
 
-                    // Line 2 (offset -24): Total height from datum
+                        const overallPostH = parseFloat(vals.postHeight) || (pTopY - pBotY);
 
-                    const totalLowH = lRunnerTopY - lowestCadY;
+                        if (safeTopGap > 0.01) {
 
-                    drawCadDimension(0, lowestCadY, 0, lRunnerTopY, -24, formatFraction(totalLowH), "left", false);
+                            const remH = yTop(lowX) - pBotY;
 
+                            const innerOff = (tan >= 0) ? -11.0 : 11.0;
 
+                            const outerOff = (tan >= 0) ? -20.0 : 20.0;
 
-                    // Slope Pitch Triangle Symbol placed above the top sloped runner (outside drawing infill)
+                            drawCadDimension(lowX, yTop(lowX), lowX, pTopY, innerOff, formatFraction(safeTopGap), lowTextSide, true, true);
 
-                    // Positioned in first bay with guaranteed clearance from 55M1 and from mid-posts
+                            drawCadDimension(lowX, pBotY, lowX, yTop(lowX), innerOff, formatFraction(remH), lowTextSide, true);
 
-                    const triRun = 12.0;
-
-                    const triRise = 12.0 * Math.abs(tan);
-
-                    const triGap = 2.0; // clearance above top runner
-
-                    let pHypoStart, pRightAngle, pHypoEnd, runLabelPt, riseLabelPt, angleLabelPt;
-
-
-
-                    let triX0;
-
-                    if (hasMidPostsSloped && resolvedMidCenters && resolvedMidCenters.length > 0) {
-
-                        const firstMidX = resolvedMidCenters[0];
-
-                        const bayStart = (tan >= 0) ? xRailStart : (resolvedMidCenters[resolvedMidCenters.length - 1]);
-
-                        const bayEnd = (tan >= 0) ? firstMidX : xRailEnd;
-
-                        if (tan >= 0) {
-
-                            triX0 = Math.max(bayStart + 12.0, (bayStart + 8.0 + bayEnd) / 2 - triRun / 2);
+                            drawCadDimension(lowX, pBotY, lowX, pTopY, outerOff, formatFraction(overallPostH), lowTextSide, false);
 
                         } else {
 
-                            triX0 = Math.min(bayEnd - triRun - 12.0, (bayStart + bayEnd - 8.0) / 2 - triRun / 2);
+                            drawCadDimension(lowX, pBotY, lowX, pTopY, lowDimOffset, formatFraction(overallPostH), lowTextSide, false);
 
                         }
 
                     } else {
 
-                        triX0 = (tan >= 0) ? Math.max(xRailStart + 22.0, len * 0.35) : Math.min(xRailEnd - 22.0 - triRun, len * 0.65 - triRun);
+                        const lowPanelH = yTop(lowX) - yBot(lowX);
+
+                        drawCadDimension(lowX, yBot(lowX), lowX, yTop(lowX), lowDimOffset, formatFraction(lowPanelH), lowTextSide, false);
 
                     }
 
 
 
-                    if (tan >= 0) {
+                    // 2. HIGH END: Perpendicular Panel Height Dimensions off top & bottom runners (like Snap 2 top-right!)
 
-                        const yA = yTop(triX0) + triGap;
+                    const pHighTopPdf = cadToPdf(highX, yTop(highX));
 
-                        const yC = yTop(triX0 + triRun) + triGap; // = yA + triRise
+                    const pLowTopPdf = cadToPdf(lowX, yTop(lowX));
 
-                        pHypoStart = cadToPdf(triX0, yA);              // bottom-left (on slope)
+                    const uDx = pHighTopPdf[0] - pLowTopPdf[0];
 
-                        pRightAngle = cadToPdf(triX0, yC);             // top-left (right angle)
+                    const uDy = pHighTopPdf[1] - pLowTopPdf[1];
 
-                        pHypoEnd = cadToPdf(triX0 + triRun, yC);       // top-right (on slope)
+                    const uLen = Math.hypot(uDx, uDy) || 1;
 
+                    const ux = uDx / uLen; // Unit vector along slope pointing OUT past high end
 
+                    const uy = uDy / uLen;
 
-                        runLabelPt = { x: (pRightAngle[0] + pHypoEnd[0]) / 2, y: pRightAngle[1] - 1.8, align: "center" };
 
-                        riseLabelPt = { x: pRightAngle[0] - 1.8, y: (pRightAngle[1] + pHypoStart[1]) / 2 + 1.0, align: "right" };
 
-                        angleLabelPt = { x: pRightAngle[0] + 5.0, y: (pRightAngle[1] + pHypoStart[1]) / 2 + 0.6, align: "center" };
+                    const drawSlopedPerpDimension = (cadY1, cadY2, offsetOutMm, labelText, useTicks = true, pushSmallOutside = 0) => {
 
-                    } else {
+                        if (Math.abs(cadY2 - cadY1) < 0.05) return;
 
-                        const yA = yTop(triX0) + triGap;
+                        const P1 = cadToPdf(highX, cadY1);
 
-                        const yC = yTop(triX0 + triRun) + triGap; // = yA - triRise
+                        const P2 = cadToPdf(highX, cadY2);
 
-                        pHypoStart = cadToPdf(triX0, yA);              // top-left (on slope)
+                        const t1 = offsetOutMm - ((P1[0] - pHighTopPdf[0]) * ux + (P1[1] - pHighTopPdf[1]) * uy);
 
-                        pRightAngle = cadToPdf(triX0 + triRun, yA);    // top-right (right angle)
+                        const t2 = offsetOutMm - ((P2[0] - pHighTopPdf[0]) * ux + (P2[1] - pHighTopPdf[1]) * uy);
 
-                        pHypoEnd = cadToPdf(triX0 + triRun, yC);       // bottom-right (on slope)
+                        const D1 = [P1[0] + t1 * ux, P1[1] + t1 * uy];
 
+                        const D2 = [P2[0] + t2 * ux, P2[1] + t2 * uy];
 
+                        const over = 1.8;
 
-                        runLabelPt = { x: (pHypoStart[0] + pRightAngle[0]) / 2, y: pRightAngle[1] - 1.8, align: "center" };
 
-                        riseLabelPt = { x: pRightAngle[0] + 1.8, y: (pRightAngle[1] + pHypoEnd[1]) / 2 + 1.0, align: "left" };
-
-                        angleLabelPt = { x: pRightAngle[0] - 5.0, y: (pRightAngle[1] + pHypoEnd[1]) / 2 + 0.6, align: "center" };
-
-                    }
-
-
-
-                    // Draw white background fill for triangle
-
-                    doc.setFillColor(255, 255, 255);
-
-                    doc.triangle(pHypoStart[0], pHypoStart[1], pRightAngle[0], pRightAngle[1], pHypoEnd[0], pHypoEnd[1], 'F');
-
-
-
-                    doc.setDrawColor(0, 0, 0);
-
-                    doc.setLineWidth(0.35);
-
-                    // Hypotenuse (parallel to top rail)
-
-                    doc.line(pHypoStart[0], pHypoStart[1], pHypoEnd[0], pHypoEnd[1]);
-
-                    // Vertical leg
-
-                    doc.line(pHypoStart[0], pHypoStart[1], pRightAngle[0], pRightAngle[1]);
-
-                    // Horizontal leg
-
-                    doc.line(pRightAngle[0], pRightAngle[1], pHypoEnd[0], pHypoEnd[1]);
-
-
-
-                    doc.setFont('helvetica', 'bold');
-
-                    doc.setFontSize(5.5);
-
-                    doc.setTextColor(0, 0, 0);
-
-                    doc.text("12", runLabelPt.x, runLabelPt.y, { align: runLabelPt.align });
-
-                    doc.text(formatFraction(triRise), riseLabelPt.x, riseLabelPt.y, { align: riseLabelPt.align });
-
-
-
-                    const angleText = `${Math.round(Math.abs(safeSlope))}°`;
-
-                    const angW = doc.getTextWidth(angleText);
-
-                    doc.setFillColor(255, 255, 255);
-
-                    doc.rect(angleLabelPt.x - angW/2 - 0.5, angleLabelPt.y - 2.0, angW + 1.0, 2.8, 'F');
-
-                    doc.text(angleText, angleLabelPt.x, angleLabelPt.y, { align: angleLabelPt.align });
-
-
-
-                    // Right Side Dimensions (at x = len):
-
-                    // Top and bottom coordinates on right side
-
-                    const rRunnerTopY = yTop(len);
-
-                    const rRunnerBotY = yBot(len);
-
-                    const panelHRight = (rRunnerTopY - topH) - rRunnerBotY;
-
-                    const riseToDatumRight = rRunnerBotY - lowestCadY;
-
-
-
-                    // Line 1 (Innermost: offset 12mm):
-                    const hasMidRailSloped = (vals.midRailType && vals.midRailType !== 'none');
-                    let rMidTopYSloped = null;
-                    let topFromMidHSloped = null;
-                    let midFromBotHSloped = null;
-                    if (hasMidRailSloped) {
-                        const midGapVal = (vals.midRailGap !== undefined && vals.midRailGap !== '') ? parseFloat(vals.midRailGap) : 6.0;
-                        const botHVal = (typeof botH !== 'undefined' && botH) ? botH : 2.0;
-                        const midHVal = (typeof midH !== 'undefined' && midH) ? midH : 2.0;
-                        rMidTopYSloped = rRunnerBotY + botHVal + midGapVal + midHVal;
-                        topFromMidHSloped = rRunnerTopY - rMidTopYSloped;
-                        midFromBotHSloped = rMidTopYSloped - rRunnerBotY;
-                    }
-
-                    if (hasMidRailSloped && rMidTopYSloped !== null) {
-                        drawCadDimension(len, rMidTopYSloped, len, rRunnerTopY, 12, formatFraction(topFromMidHSloped), "left", true);
-                        drawCadDimension(len, rRunnerBotY, len, rMidTopYSloped, 12, formatFraction(midFromBotHSloped), "left", true, false, false, true, false);
-                    } else {
-                        drawCadDimension(len, rRunnerTopY - topH, len, rRunnerTopY, 12, formatFraction(topH), "left", true);
-                        drawCadDimension(len, rRunnerBotY, len, rRunnerTopY - topH, 12, formatFraction(panelHRight), "left", true, false, false, true, false);
-                    }
-                    if (riseToDatumRight > 0.05) {
-                        drawCadDimension(len, lowestCadY, len, rRunnerBotY, 12, formatFraction(riseToDatumRight), "left", true, false, false, true, true);
-                    }
-
-
-                    // Check for post (Right Corner Post or Mid-Post)
-
-                    let postBotY = null;
-
-                    let hasRightPostOrMid = false;
-
-                    let lastMidEdgeX = len / 2;
-
-
-
-                    if (hasRightPost) {
-
-                        hasRightPostOrMid = true;
-
-                        postBotY = ((panelTopY + safeTopGap) - (parseFloat(vals.postHeight) || 72.0)) + len * tan;
-
-                        if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
-
-                            const postModel = currentModel.models.posts.models['rightPost'];
-
-                            if (postModel) {
-
-                                const pExt = makerjs.measure.modelExtents(postModel);
-
-                                if (pExt && pExt.low && !isNaN(pExt.low[1])) {
-
-                                    postBotY = pExt.low[1];
-
-                                }
-
-                            }
-
-                        }
-
-                    } else if (hasMidPostsSloped) {
-
-                        hasRightPostOrMid = true;
-
-                        postBotY = ((panelTopY + safeTopGap) - (parseFloat(vals.postHeight) || 72.0)) + len * tan;
-
-                        if (resolvedMidCenters && resolvedMidCenters.length > 0) {
-
-                            lastMidEdgeX = resolvedMidCenters[resolvedMidCenters.length - 1] + (parseFloat(vals.midPostW) || 2.0) / 2;
-
-                        }
-
-                        if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
-
-                            const pModels = currentModel.models.posts.models;
-
-                            let rightmostMidExt = null;
-
-                            let maxPx = -Infinity;
-
-                            Object.keys(pModels).forEach(k => {
-
-                                if (k.startsWith('midPost')) {
-
-                                    const pExt = makerjs.measure.modelExtents(pModels[k]);
-
-                                    if (pExt && pExt.high && !isNaN(pExt.high[0])) {
-
-                                        if (pExt.high[0] > maxPx) {
-
-                                            maxPx = pExt.high[0];
-
-                                            rightmostMidExt = pExt;
-
-                                        }
-
-                                    }
-
-                                }
-
-                            });
-
-                            if (rightmostMidExt && rightmostMidExt.low && !isNaN(rightmostMidExt.low[1])) {
-
-                                postBotY = rightmostMidExt.low[1];
-
-                                lastMidEdgeX = rightmostMidExt.high[0];
-
-                            }
-
-                        }
-
-                    }
-
-
-
-                    const h_datum = rRunnerTopY - lowestCadY;
-
-
-
-                    if (hasRightPostOrMid && postBotY !== null) {
-
-                        const h_post = rRunnerTopY - postBotY;
-
-                        const risePostToDatum = postBotY - lowestCadY;
-
-
-
-                        // Dimension Ordering Condition:
-
-                        // If distance to bottom of post is shorter than distance to dotted line (post bottom is above dotted line):
-
-                        // Line 2: top runner to bottom of post + bottom of post to dotted line
-
-                        // Line 3: top runner to dotted line
-
-                        // Reverse (distance to dotted line is shorter than distance to bottom of post, i.e. post extends below dotted line):
-
-                        // Line 2: top runner to dotted line
-
-                        // Line 3: top runner to bottom of post (+ dotted line to bottom of post)
-
-                        if (h_post < h_datum) {
-
-                            // Line 2 (offset 24mm): Top runner to bottom of post + bottom of post to dotted line
-
-                            drawCadDimension(len, postBotY, len, rRunnerTopY, 24, formatFraction(h_post), "left", true, false, false, true, false);
-
-                            if (risePostToDatum > 0.05) {
-
-                                drawCadDimension(len, lowestCadY, len, postBotY, 24, formatFraction(risePostToDatum), "left", true, false, false, true, true);
-
-                            }
-
-                            // Line 3 (offset 36mm): Top runner to dotted datum line
-
-                            drawCadDimension(len, lowestCadY, len, rRunnerTopY, 36, formatFraction(h_datum), "left", false, false, false, true, false);
-
-                        } else {
-
-                            // Reverse:
-
-                            // Line 2 (offset 24mm): Top runner to dotted datum line
-
-                            drawCadDimension(len, lowestCadY, len, rRunnerTopY, 24, formatFraction(h_datum), "left", false, false, false, true, false);
-
-                            // Line 3 (offset 36mm): Top runner to bottom of post
-
-                            drawCadDimension(len, postBotY, len, rRunnerTopY, 36, formatFraction(h_post), "left", true, false, false, true, false);
-
-                            if (lowestCadY - postBotY > 0.05) {
-
-                                drawCadDimension(len, postBotY, len, lowestCadY, 36, formatFraction(lowestCadY - postBotY), "left", true, false, false, true, true);
-
-                            }
-
-                        }
-
-                    } else {
-
-                        // No post on right: Line 2 (offset 24mm) is overall to dotted datum line
-
-                        drawCadDimension(len, lowestCadY, len, rRunnerTopY, 24, formatFraction(h_datum), "left", false, false, false, true, false);
-
-                    }
-
-
-
-                    // Extend horizontal bottom extension line from mid-post to right edge if no right post
-
-                    if (hasMidPostsSloped && !hasRightPost && postBotY !== null) {
-
-                        let bottomLineStartX = lastMidEdgeX;
-
-                        const hasLeftPostForExt = (!isGates && vals.wantLeftPost !== 'no' && vals.postType !== 'none');
-
-                        if (hasLeftPostForExt) {
-
-                            let lPostBotY = (panelTopY + safeTopGap) - (parseFloat(vals.postHeight) || 72.0);
-
-                            if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
-
-                                const postModel = currentModel.models.posts.models['leftPost'];
-
-                                if (postModel) {
-
-                                    const pExt = makerjs.measure.modelExtents(postModel);
-
-                                    if (pExt && pExt.low && !isNaN(pExt.low[1])) {
-
-                                        lPostBotY = pExt.low[1];
-
-                                    }
-
-                                }
-
-                            }
-
-                            if (Math.abs(lPostBotY - postBotY) < 0.1) {
-
-                                bottomLineStartX = 0;
-
-                            }
-
-                        }
-
-                        const pStart = cadToPdf(bottomLineStartX, postBotY);
-
-                        const pLen = cadToPdf(len, postBotY);
 
                         doc.setDrawColor(0, 0, 0);
 
                         doc.setLineWidth(0.2);
 
-                        doc.setLineDashPattern([1.2, 1.2], 0);
+                        doc.line(P1[0], P1[1], D1[0] + ux * over, D1[1] + uy * over);
 
-                        doc.line(pStart[0], pStart[1], pLen[0], pLen[1]);
+                        doc.line(P2[0], P2[1], D2[0] + ux * over, D2[1] + uy * over);
 
-                        doc.setLineDashPattern([], 0);
+                        doc.line(D1[0], D1[1], D2[0], D2[1]);
 
-                    }
 
-                    // Left Post Dimension (if present)
 
-                    const hasLeftPost = (!isGates && vals.wantLeftPost !== 'no' && vals.postType !== 'none');
+                        const dimDx = D2[0] - D1[0];
 
-                    if (hasLeftPost) {
+                        const dimDy = D2[1] - D1[1];
 
-                        let lPostTopY = panelTopY + safeTopGap;
+                        const dimLen = Math.hypot(dimDx, dimDy) || 1;
 
-                        let lPostBotY = (panelTopY + safeTopGap) - (parseFloat(vals.postHeight) || 72.0);
+                        const dUx = dimDx / dimLen;
 
-                        if (window.makerjs && currentModel && currentModel.models && currentModel.models.posts && currentModel.models.posts.models) {
+                        const dUy = dimDy / dimLen;
 
-                            const postModel = currentModel.models.posts.models['leftPost'];
 
-                            if (postModel) {
 
-                                const pExt = makerjs.measure.modelExtents(postModel);
+                        if (useTicks) {
 
-                                if (pExt && pExt.low && pExt.high && !isNaN(pExt.low[1]) && !isNaN(pExt.high[1])) {
+                            const ts = 1.0;
 
-                                    lPostBotY = pExt.low[1];
+                            doc.setLineWidth(0.35);
 
-                                    lPostTopY = pExt.high[1];
+                            // Architectural 45-degree tick relative to dimension line
 
-                                }
+                            const tickAngle = Math.atan2(dimDy, dimDx) - Math.PI / 4;
 
-                            }
+                            const txT = Math.cos(tickAngle) * ts;
 
-                        }
+                            const tyT = Math.sin(tickAngle) * ts;
 
-                        const leftPostOverallH = parseFloat(vals.postHeight) || (lPostTopY - lPostBotY);
+                            doc.line(D1[0] - txT, D1[1] - tyT, D1[0] + txT, D1[1] + tyT);
 
-                        if (safeTopGap > 0.01) {
-
-                            const remainingH = panelTopY - lPostBotY;
-
-                            drawCadDimension(0, panelTopY, 0, lPostTopY, -24, formatFraction(safeTopGap), "right", true, true);
-
-                            drawCadDimension(0, lPostBotY, 0, panelTopY, -24, formatFraction(remainingH), "right", true);
-
-                            drawCadDimension(0, lPostBotY, 0, lPostTopY, -32, formatFraction(leftPostOverallH), "right");
+                            doc.line(D2[0] - txT, D2[1] - tyT, D2[0] + txT, D2[1] + tyT);
 
                         } else {
 
-                            drawCadDimension(0, lPostBotY, 0, lPostTopY, -32, formatFraction(leftPostOverallH), "right");
+                            const aAng = Math.atan2(dimDy, dimDx);
+
+                            drawArrowhead(D1[0], D1[1], aAng + Math.PI, 1.4);
+
+                            drawArrowhead(D2[0], D2[1], aAng, 1.4);
+
+                        }
+
+
+
+                        // Readable angle aligned with D1 -> D2
+
+                        let angDeg = -Math.atan2(dimDy, dimDx) * 180 / Math.PI;
+
+                        while (angDeg > 90) angDeg -= 180;
+
+                        while (angDeg <= -90) angDeg += 180;
+
+
+
+                        doc.setFont('helvetica', 'bold');
+
+                        const fSz = (dimLen < 5.0 ? 5.6 : 6.4) * (customDimFontSize / 12.0);
+
+                        doc.setFontSize(fSz);
+
+                        doc.setTextColor(0, 0, 0);
+
+                        const tW = doc.getTextWidth(labelText) || 4.0;
+
+
+
+                        // Outward text offset perpendicular to D1->D2 (toward +u)
+
+                        const perpBaseOff = (tan >= 0) ? 1.4 : 2.8;
+
+                        let tx, ty;
+
+                        if (dimLen < tW + 1.0 && pushSmallOutside !== 0) {
+
+                            // Place tiny runner thickness label cleanly just outside the tick along the dim line
+
+                            const anchor = (pushSmallOutside > 0) ? D2 : D1;
+
+                            const dir = (pushSmallOutside > 0) ? 1 : -1;
+
+                            const extLen = Math.max(tW + 2.5, 6.0);
+
+                            doc.setLineWidth(0.2);
+
+                            doc.line(anchor[0], anchor[1], anchor[0] + dir * dUx * extLen, anchor[1] + dir * dUy * extLen);
+
+                            tx = anchor[0] + dir * dUx * (extLen * 0.55) + ux * perpBaseOff;
+
+                            ty = anchor[1] + dir * dUy * (extLen * 0.55) + uy * perpBaseOff;
+
+                        } else {
+
+                            tx = (D1[0] + D2[0]) / 2 + ux * perpBaseOff;
+
+                            ty = (D1[1] + D2[1]) / 2 + uy * perpBaseOff;
+
+                        }
+
+                        const pAngRad = angDeg * Math.PI / 180;
+
+                        const pSx = tx - (tW / 2) * Math.cos(pAngRad);
+
+                        const pSy = ty + (tW / 2) * Math.sin(pAngRad);
+
+                        doc.text(labelText, pSx, pSy, { angle: angDeg });
+
+                    };
+
+
+
+                    const hTopY = yTop(highX);
+
+                    const hBotY = yBot(highX);
+
+                    const hasMidRailSloped = (vals.midRailType && vals.midRailType !== 'none');
+
+                    const botHVal = (typeof botH !== 'undefined' && botH) ? botH : 2.0;
+
+                    const topHVal = (typeof topH !== 'undefined' && topH) ? topH : 2.0;
+
+                    const midHVal = (typeof midH !== 'undefined' && midH) ? midH : 2.0;
+
+
+
+                    // Inner perpendicular dimension line (10mm out)
+
+                    if (hasMidRailSloped) {
+
+                        const midGapVal = (vals.midRailGap !== undefined && vals.midRailGap !== '') ? parseFloat(vals.midRailGap) : 6.0;
+
+                        const hMidTopY = hBotY + botHVal + midGapVal + midHVal;
+
+                        drawSlopedPerpDimension(hMidTopY, hTopY, 10.0, formatFraction((hTopY - hMidTopY) * cosSlope), true, 0);
+
+                        drawSlopedPerpDimension(hBotY, hMidTopY, 10.0, formatFraction((hMidTopY - hBotY) * cosSlope), true, 0);
+
+                    } else {
+
+                        drawSlopedPerpDimension(hTopY - topHVal, hTopY, 10.0, formatFraction(topHVal * cosSlope), true, 1);
+
+                        drawSlopedPerpDimension(hBotY + botHVal, hTopY - topHVal, 10.0, formatFraction(((hTopY - topHVal) - (hBotY + botHVal)) * cosSlope), true, 0);
+
+                        if (hasBotRail) {
+
+                            drawSlopedPerpDimension(hBotY, hBotY + botHVal, 10.0, formatFraction(botHVal * cosSlope), true, -1);
 
                         }
 
                     }
+
+                    // Outer perpendicular overall panel depth (19mm out)
+
+                    drawSlopedPerpDimension(hBotY, hTopY, 19.0, formatFraction((hTopY - hBotY) * cosSlope), true, 0);
+
+
+
+                    // 3. SLOPE PITCH TRIANGLE WITH ANGLE ARC (Cleanly in open space UNDER bottom runner, like Snap 2!)
+
+                    let slopedBotYRef = Math.max(pdfY + drawH, cadToPdf(0, lowestCadY)[1]);
+
+                    if (window.makerjs && currentModel) {
+
+                        const fullExtTri = makerjs.measure.modelExtents(currentModel);
+
+                        if (fullExtTri && fullExtTri.low && !isNaN(fullExtTri.low[1])) {
+
+                            slopedBotYRef = Math.max(slopedBotYRef, cadToPdf(0, fullExtTri.low[1])[1]);
+
+                        }
+
+                    }
+
+                    const triRow1Y = slopedBotYRef + 6.5;
+
+                    const absTan = Math.abs(tan);
+
+                    let triBaseMm = Math.min(18.0, Math.max(11.0, drawW * 0.17));
+
+                    let triRiseMm = triBaseMm * absTan;
+
+                    if (triRiseMm > 16.0) {
+
+                        triRiseMm = 16.0;
+
+                        triBaseMm = triRiseMm / absTan;
+
+                    } else if (triRiseMm < 4.5 && absTan > 0.02) {
+
+                        triRiseMm = 4.5;
+
+                        triBaseMm = Math.min(22.0, triRiseMm / absTan);
+
+                    }
+
+
+
+                    const triRiseInches = 12.0 * absTan;
+
+                    const triBotY = triRow1Y - 10.5; // guaranteed clearance above Row 1 horizontal dimension labels
+
+                    const triTopY = triBotY - triRiseMm;
+
+
+
+                    // Choose clean horizontal position inside the open underside triangle (avoiding mid posts & runners)
+
+                    const pdfLeftX = cadToPdf(0, 0)[0];
+
+                    const pdfRightX = cadToPdf(len, 0)[0];
+
+                    let triLeftX;
+
+                    if (tan >= 0) {
+
+                        // Open space is in lower-right under the sloped bottom runner
+
+                        // Check if there is room inside the panel to the right of the last mid post
+
+                        const lastMidPdfX = (resolvedMidCenters && resolvedMidCenters.length > 0)
+
+                            ? cadToPdf(resolvedMidCenters[resolvedMidCenters.length - 1], 0)[0] + 4.0
+
+                            : (pdfLeftX + drawW * 0.42);
+
+                        const availUnderW = (pdfRightX - 4.0) - lastMidPdfX;
+
+                        const runnerAtTriRightY = cadToPdf(len * 0.85, yBot(len * 0.85))[1];
+
+                        if (availUnderW >= triBaseMm + 16.0 && (triTopY >= runnerAtTriRightY + 4.0)) {
+
+                            triLeftX = lastMidPdfX + (availUnderW - triBaseMm) * 0.42;
+
+                        } else {
+
+                            // Plenty of open space right outside the high-end bottom edge (zero overlap!)
+
+                            triLeftX = pdfRightX + 6.0;
+
+                        }
+
+                    } else {
+
+                        // Negative slope: open space is in lower-left under the sloped bottom runner
+
+                        const firstMidPdfX = (resolvedMidCenters && resolvedMidCenters.length > 0)
+
+                            ? cadToPdf(resolvedMidCenters[0], 0)[0] - 4.0
+
+                            : (pdfRightX - drawW * 0.42);
+
+                        const availUnderW = firstMidPdfX - (pdfLeftX + 4.0);
+
+                        const runnerAtTriLeftY = cadToPdf(len * 0.15, yBot(len * 0.15))[1];
+
+                        if (availUnderW >= triBaseMm + 16.0 && (triTopY >= runnerAtTriLeftY + 4.0)) {
+
+                            triLeftX = (pdfLeftX + 4.0) + (availUnderW - triBaseMm) * 0.58;
+
+                        } else {
+
+                            triLeftX = pdfLeftX - triBaseMm - 6.0;
+
+                        }
+
+                    }
+
+                    const triRightX = triLeftX + triBaseMm;
+
+
+
+                    // Triangle vertices: A = acute angle vertex, B = right angle vertex, C = top vertex
+
+                    let pA, pB, pC;
+
+                    if (tan >= 0) {
+
+                        pA = [triLeftX, triBotY];
+
+                        pB = [triRightX, triBotY];
+
+                        pC = [triRightX, triTopY];
+
+                    } else {
+
+                        pA = [triRightX, triBotY];
+
+                        pB = [triLeftX, triBotY];
+
+                        pC = [triLeftX, triTopY];
+
+                    }
+
+
+
+                    // Compute rise label width first so angle arc ALWAYS clears it cleanly
+
+                    doc.setFont('helvetica', 'bold');
+
+                    doc.setFontSize(5.4);
+
+                    const riseStrPre = formatFraction(triRiseInches);
+
+                    const riseWPre = doc.getTextWidth(riseStrPre) || 6.0;
+
+                    const arcRadius = triBaseMm + Math.max(6.5, riseWPre + 3.2);
+
+
+
+                    // White background box behind triangle & labels (strictly above Row 1 labels)
+
+                    const extraArcSpan = (arcRadius - triBaseMm) + 7.5;
+
+                    const padBoxL = (tan >= 0) ? 1.5 : extraArcSpan;
+
+                    const padBoxR = (tan >= 0) ? extraArcSpan : 1.5;
+
+                    doc.setFillColor(255, 255, 255);
+
+                    doc.rect(triLeftX - padBoxL, triTopY - 2.0, triBaseMm + padBoxL + padBoxR, triRiseMm + 5.5, 'F');
+
+
+
+                    // Draw triangle edges
+
+                    doc.setDrawColor(0, 0, 0);
+
+                    doc.setLineWidth(0.32);
+
+                    doc.line(pA[0], pA[1], pB[0], pB[1]); // Horizontal base (12")
+
+                    doc.line(pB[0], pB[1], pC[0], pC[1]); // Vertical rise leg
+
+                    doc.line(pA[0], pA[1], pC[0], pC[1]); // Sloped hypotenuse
+
+                    const slopeRadAbs = Math.abs(rad);
+
+                    const arcSteps = 18;
+
+                    doc.setLineWidth(0.2);
+
+                    // Extend horizontal base and hypotenuse slightly out to arc radius
+
+                    const baseDir = (tan >= 0) ? 1 : -1;
+
+                    const extBaseEnd = [pA[0] + baseDir * (arcRadius + 1.2), pA[1]];
+
+                    const extHypEnd = [pA[0] + baseDir * (arcRadius + 1.2) * Math.cos(slopeRadAbs), pA[1] - (arcRadius + 1.2) * Math.sin(slopeRadAbs)];
+
+                    doc.line(pB[0], pB[1], extBaseEnd[0], extBaseEnd[1]);
+
+                    doc.line(pC[0], pC[1], extHypEnd[0], extHypEnd[1]);
+
+
+
+                    let prevArcPt = null;
+
+                    for (let st = 0; st <= arcSteps; st++) {
+
+                        const theta = (slopeRadAbs * st) / arcSteps;
+
+                        const ax = pA[0] + baseDir * arcRadius * Math.cos(theta);
+
+                        const ay = pA[1] - arcRadius * Math.sin(theta);
+
+                        if (prevArcPt) {
+
+                            doc.line(prevArcPt[0], prevArcPt[1], ax, ay);
+
+                        }
+
+                        prevArcPt = [ax, ay];
+
+                    }
+
+                    // Small arrowheads at arc endpoints
+
+                    const arcStartPt = [pA[0] + baseDir * arcRadius, pA[1]];
+
+                    const arcEndPt = [pA[0] + baseDir * arcRadius * Math.cos(slopeRadAbs), pA[1] - arcRadius * Math.sin(slopeRadAbs)];
+
+                    drawArrowhead(arcStartPt[0], arcStartPt[1], Math.PI / 2, 1.0);
+
+                    const endTangentAngle = (tan >= 0) ? (-Math.PI / 2 - slopeRadAbs) : (-Math.PI / 2 + slopeRadAbs);
+
+                    drawArrowhead(arcEndPt[0], arcEndPt[1], endTangentAngle, 1.0);
+
+
+
+                    // Labels: 12" base, rise fraction, and degree angle
+
+                    doc.setFont('helvetica', 'bold');
+
+                    doc.setFontSize(5.4);
+
+                    doc.setTextColor(0, 0, 0);
+
+                    doc.text('12"', (pA[0] + pB[0]) / 2, pA[1] + 2.8, { align: 'center' });
+
+                    const riseStr = formatFraction(triRiseInches);
+
+                    const riseLabelX = pB[0] + baseDir * 1.4;
+
+                    const riseLabelY = (pB[1] + pC[1]) / 2 + 0.9;
+
+                    doc.text(riseStr, riseLabelX, riseLabelY, { align: (tan >= 0) ? 'left' : 'right' });
+
+
+
+                    const degVal = Math.abs(safeSlope);
+
+                    const degStr = `${(Math.abs(degVal - Math.round(degVal)) < 0.05) ? Math.round(degVal) : degVal.toFixed(1)}°`;
+
+                    const midTheta = slopeRadAbs * 0.5;
+
+                    const degX = pA[0] + baseDir * (arcRadius + 2.2) * Math.cos(midTheta);
+
+                    const degY = pA[1] - (arcRadius + 2.2) * Math.sin(midTheta) + 0.8;
+
+                    doc.text(degStr, degX, degY, { align: (tan >= 0) ? 'left' : 'right' });
 
                 } else if (cat !== 'rails_gates' || isTrashGate || !hasSectionView) {
 

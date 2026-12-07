@@ -6,3 +6,5 @@ Thumbs.db
 desktop.ini
 __pycache__/
 scratch/
+.firebase/
+firebase-debug.log

@@ -1,0 +1,18 @@
+{
+  "hosting": {
+    "public": ".",
+    "ignore": [
+      "firebase.json",
+      "**/.*",
+      "**/node_modules/**",
+      "scratch/**",
+      "__pycache__/**",
+      "*.py",
+      "*.ps1",
+      "*.log",
+      "professional_shop_drawing*.pdf",
+      "test-fence.js",
+      "tests/**"
+    ]
+  }
+}
